@@ -392,6 +392,11 @@ func (br *BridgeMain) LoadConfig() {
 	}
 	cfg.Bridge.Backfill = cfg.Backfill
 	cfg.Bridge.Proxy = cfg.Proxy
+	err = cfg.Bridge.RejoinOnEvents.Validate()
+	if err != nil {
+		_, _ = fmt.Fprintln(os.Stderr, "Invalid config:", err)
+		os.Exit(10)
+	}
 	br.Config = &cfg
 }
 

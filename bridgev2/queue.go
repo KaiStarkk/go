@@ -240,6 +240,8 @@ func (br *Bridge) QueueRemoteEvent(login *UserLogin, evt RemoteEvent) EventHandl
 		return EventHandlingResultIgnored
 	}
 	ctx := log.WithContext(br.BackgroundCtx)
+	rejoinOnEvent := br.Config.RejoinOnEvents.Contains(evtType.RejoinEventName())
+	ctx = contextWithRemoteEventRejoin(ctx, rejoinOnEvent)
 	maybeUncertain, ok := evt.(RemoteEventWithUncertainPortalReceiver)
 	isUncertain := ok && maybeUncertain.PortalReceiverIsUncertain()
 	maybeOnlyExisting, ok := evt.(RemoteEventForExistingPortalsOnly)
@@ -279,13 +281,13 @@ func (br *Bridge) QueueRemoteEvent(login *UserLogin, evt RemoteEvent) EventHandl
 			Msg("Portal not found to handle remote event")
 		return EventHandlingResultIgnored
 	}
-	switch evtType {
-	case RemoteEventUnknown, RemoteEventChatInfoChange, RemoteEventChatDelete:
-	default:
+	// TODO put this in a better place, and maybe cache to avoid constant db queries
+	if rejoinOnEvent {
 		login.MarkInPortal(ctx, portal)
 	}
 	return portal.queueEvent(ctx, &portalRemoteEvent{
-		evt:    evt,
-		source: login,
+		evt:             evt,
+		source:          login,
+		allowUserRejoin: rejoinOnEvent,
 	})
 }
