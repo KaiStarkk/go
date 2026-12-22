@@ -4605,7 +4605,7 @@ func (portal *Portal) ProcessChatInfoChange(ctx context.Context, sender EventSen
 	} else if source != nil {
 		source.MarkInPortal(ctx, portal)
 	}
-	if change.MemberChanges != nil && remoteEventRejoinAllowed(ctx) {
+	if change.MemberChanges != nil {
 		err := portal.syncParticipants(ctx, change.MemberChanges, source, intent, ts)
 		if err != nil {
 			zerolog.Ctx(ctx).Err(err).Msg("Failed to sync room members")
@@ -5294,6 +5294,11 @@ func (portal *Portal) syncParticipants(
 		if currentMember.Membership == member.Membership {
 			return false
 		}
+		// Ghosts always follow the remote chat, as they need membership and power to send messages.
+		if !remoteEventRejoinAllowed(ctx) && !portal.Bridge.IsGhostMXID(extraUserID) &&
+			currentMember.Membership == event.MembershipLeave && member.Membership == event.MembershipJoin {
+			return false
+		}
 		if member.PrevMembership != "" && member.PrevMembership != currentMember.Membership {
 			log.Trace().
 				Stringer("user_id", extraUserID).
@@ -5770,7 +5775,7 @@ func (portal *Portal) UpdateInfo(ctx context.Context, info *ChatInfo, source *Us
 		changed = true
 		portal.UserBlocked = *info.UserBlocked
 	}
-	if info.Members != nil && portal.MXID != "" && source != nil && remoteEventRejoinAllowed(ctx) {
+	if info.Members != nil && portal.MXID != "" && source != nil {
 		err := portal.syncParticipants(ctx, info.Members, source, nil, time.Time{})
 		if err != nil {
 			zerolog.Ctx(ctx).Err(err).Msg("Failed to sync room members")
